@@ -1,0 +1,26 @@
+﻿@{
+    Layout = null;
+}
+
+<script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.0/dist/browser/signalr.min.js"></script>
+
+<h3>Anlık Sipariş Sayısı: <span id="abc">0</span></h3>
+<script>
+    const connection = new signalR.HubConnectionBuilder().withUrl("/orderHub").build();
+
+    // Sunucudan veri geldiğinde çalışır
+    connection.on("ReceiveOrderCount", function (count) {
+        document.getElementById("abc").innerText = count;
+    });
+
+    // Bağlantıyı başlat
+    connection.start().then(function () {
+        // Sayfa açılınca ilk sorgu
+        connection.invoke("GetOrderCount");
+
+        // Her 1 saniyede bir sorgu
+        setInterval(() => {
+            connection.invoke("GetOrderCount");
+        }, 1000);
+    }).catch(err => console.error(err));
+</script>

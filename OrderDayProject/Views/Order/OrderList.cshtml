@@ -1,0 +1,152 @@
+﻿<!-- Bootstrap 5 -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+<style>
+  .num { text-align: right; }
+  .flash { animation: flashBg .8s ease-out; }
+  /*  işareti olmadan */
+  keyframes flashBg { 
+    from { background:#fff3cd; } 
+    to { background:transparent; } 
+  }
+
+</style>
+
+<div class="container my-4">
+    <h3 class="mb-3">Anlık Sipariş Listesi</h3>
+
+    <div class="card shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-striped table-hover table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Müşteri</th>
+                            <th>Ürün</th>
+                            <th class="num">Birim Fiyat</th>
+                            <th class="num">Adet</th>
+                            <th class="num">Toplam (KDV Hariç)</th>
+                            <th class="num">KDV Dahil</th>
+                        </tr>
+                    </thead>
+                    <tbody id="orderTableBody"><!-- Siparişler buraya gelecek --></tbody>
+                    <tfoot>
+                        <tr class="fw-bold">
+                            <td colspan="5" class="text-end">GENEL TOPLAM (KDV Hariç)</td>
+                            <td class="num" id="grandTotal">₺0,00</td>
+                            <td></td>
+                        </tr>
+                        <tr class="fw-bold">
+                            <td colspan="6" class="text-end">GENEL TOPLAM (KDV Dahil)</td>
+                            <td class="num" id="grandTotalWithKdv">₺0,00</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.0/dist/browser/signalr.min.js"></script>
+<script>
+    const KDV_ORAN = 0.20; // %20
+
+    const tl = n => Number(n ?? 0).toLocaleString('tr-TR',{ style:'currency', currency:'TRY' });
+
+    const connection = new signalR.HubConnectionBuilder().withUrl("/orderHub").build();
+
+    connection.on("ReceiveOrders", function (orders) {
+      const tbody = document.getElementById("orderTableBody");
+      const frag  = document.createDocumentFragment();
+      let grand = 0, grandKdv = 0;
+
+      orders.forEach((o, i) => {
+        const total = Number(o.totalPrice || 0);
+        const totalWithKdv = total * (1 + KDV_ORAN);
+
+        const tr = document.createElement('tr');
+        tr.classList.add('flash');
+        tr.innerHTML = `
+          <td>${i+1}</td>
+          <td>${o.customerName}</td>
+          <td>${o.productName}</td>
+          <td class="num">${tl(o.unitPrice)}</td>
+          <td class="num">${o.orderCount}</td>
+          <td class="num">${tl(total)}</td>
+          <td class="num">${tl(totalWithKdv)}</td>`;
+        frag.appendChild(tr);
+
+        grand += total;
+        grandKdv += totalWithKdv;
+      });
+
+      tbody.replaceChildren(frag);
+      document.getElementById('grandTotal').innerText = tl(grand);
+      document.getElementById('grandTotalWithKdv').innerText = tl(grandKdv);
+    });
+
+    // Bağlantıyı başlat
+    connection.start().then(function () {
+      connection.invoke("GetOrders");
+      setInterval(() => connection.invoke("GetOrders"), 1000);
+    }).catch(err => console.error(err));
+</script>
+
+
+
+
+
+
+
+@* <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@8.0.0/dist/browser/signalr.min.js"></script>
+
+<h3>Anlık Sipariş Listesi</h3>
+
+<table>
+    <tr>
+        <th>#</th>
+        <th>Müşteri</th>
+        <th>Ürün</th>
+        <th>Birim Fiyat</th>
+        <th>Adet</th>
+        <th>Toplam Fiyat</th>
+    </tr>
+    <tbody id="orderTableBody">
+        <!-- Sipariş verileri buraya eklenecek -->
+    </tbody>
+
+</table>
+
+<script>
+    const connection = new signalR.HubConnectionBuilder().withUrl("/orderHub").build();
+
+    connection.on("ReceiveOrders", function (orders) {
+        const tbody = document.getElementById("orderTableBody");
+        tbody.innerHTML = "";
+
+        orders.forEach(o => {
+            let row = `<tr>
+                <td>${o.orderId}</td>
+                <td>${o.customerName}</td>
+                <td>${o.productName}</td>
+                <td>${o.unitPrice}</td>
+                <td>${o.orderCount}</td>
+                <td>${o.totalPrice}</td>
+            </tr>`;
+            tbody.innerHTML += row;
+        });
+    });
+
+    // Bağlantıyı başlat
+    connection.start().then(function () {
+        // Sayfa açılınca ilk sorgu
+        connection.invoke("GetOrders");
+
+        // Her 1 saniyede bir sorgu
+        setInterval(() => {
+            connection.invoke("GetOrders");
+        }, 1000);
+    }).catch(err => console.error(err));
+</script>
+ *@
